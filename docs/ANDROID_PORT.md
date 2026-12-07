@@ -25,20 +25,21 @@ Last updated: 2026-12-07.
 | SDK patch: NDK libc++ gaps (`from_chars` for floats, `clock_cast`, `jthread`) | Done |
 | SDK patch: Android shared memory / thread-name init (`InitializeAndroidCore`) | Done |
 | SDK patch: SDL `SDL_main` entry point for Android | Done |
-| SDK compiles fully for Android | In progress (see below) |
+| SDK patch: Android Vulkan surface (`ANativeWindow`), no X11 headers | Done |
+| SDK patch: no robust mutexes / librt on Bionic | Done |
+| SDK runtime (`librexruntime.so`) and GPU plugin (`librexgpu-xenos.so`) build for arm64 | Done (local toolchain) |
 | Repo-side Windows-only code made portable | Not started |
 | Gradle/NDK Android Studio project + APK packaging | Not started |
 | CI build with the official NDK | Not started |
 | Boots on a device | Not started (needs your game files) |
 
-### Remaining SDK compile errors (local arm64 build)
+### Open questions in the SDK
 
-- `src/ui/window_sdl.cpp` and `include/rex/ui/surface_gnulinux.h` include X11/xcb
-  headers on every Linux build; need an Android branch (ANativeWindow surface).
-- `src/ui/vulkan/vulkan_presenter.cpp` expects `rex/ui/surface_android.h`
-  (leftover Xenia hook): needs to be written.
-- `src/core/threading_posix.cpp` uses robust mutexes
-  (`PTHREAD_MUTEX_ROBUST`, `pthread_mutex_consistent`), which Bionic lacks.
+- Content URIs (Storage Access Framework) are stubbed out: game files must be
+  readable by path from app storage for now.
+- How the runtime finds the GPU plugin (`librexgpu-xenos.so`) when there is no
+  executable directory: still to check.
+- The fiber switch is new code and has not run on a device yet.
 
 ### Known repo-side work (from the audit)
 
@@ -60,4 +61,4 @@ cmake -S android/.sdk/rexglue-sdk -B build-android -G Ninja \
 ninja -C build-android rexruntime rexgpu-xenos
 ```
 
-This stops at the errors listed above for now.
+This builds `librexruntime.so` and `librexgpu-xenos.so`.

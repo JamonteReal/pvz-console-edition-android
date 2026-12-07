@@ -114,8 +114,45 @@ index 352af67..f15666a 100644
    std::vector<uint8_t> stack_;
    void (*entry_)(void*) = nullptr;
    void* arg_ = nullptr;
+diff --git a/include/rex/ui/surface_android.h b/include/rex/ui/surface_android.h
+new file mode 100644
+index 0000000..d91da68
+--- /dev/null
++++ b/include/rex/ui/surface_android.h
+@@ -0,0 +1,31 @@
++#pragma once
++/**
++ * @file        rex/ui/surface_android.h
++ * @brief       Android ANativeWindow presentation surface
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++
++#include <rex/ui/surface.h>
++
++#include <android/native_window.h>
++
++namespace rex {
++namespace ui {
++
++class AndroidNativeWindowSurface final : public Surface {
++ public:
++  explicit AndroidNativeWindowSurface(ANativeWindow* window) : window_(window) {}
++  TypeIndex GetType() const override { return kTypeIndex_AndroidNativeWindow; }
++  ANativeWindow* window() const { return window_; }
++
++ protected:
++  bool GetSizeImpl(uint32_t& width_out, uint32_t& height_out) const override;
++
++ private:
++  ANativeWindow* window_;
++};
++
++}  // namespace ui
++}  // namespace rex
 diff --git a/src/core/CMakeLists.txt b/src/core/CMakeLists.txt
-index 1ddafd0..bb4dcd4 100644
+index 1ddafd0..2382a95 100644
 --- a/src/core/CMakeLists.txt
 +++ b/src/core/CMakeLists.txt
 @@ -24,8 +24,8 @@ add_library(rexcore OBJECT
@@ -139,6 +176,17 @@ index 1ddafd0..bb4dcd4 100644
  endif()
  
  # Xenos data-format layer (stateless; headers under include/rex/graphics/).
+@@ -100,6 +103,10 @@ target_include_directories(rexcore PRIVATE
+ 
+ if(APPLE)
+     target_link_libraries(rexcore PRIVATE pthread)
++elseif(ANDROID)
++    # Bionic has pthreads and the realtime calls in libc; libandroid has
++    # ASharedMemory, liblog the Android log.
++    target_link_libraries(rexcore PRIVATE dl android log)
+ elseif(UNIX)
+     target_link_libraries(rexcore PRIVATE pthread rt dl)
+ endif()
 diff --git a/src/core/fiber_posix.cpp b/src/core/fiber_posix.cpp
 index 4fe1ca6..f9577f1 100644
 --- a/src/core/fiber_posix.cpp
@@ -247,10 +295,10 @@ index 4fe1ca6..f9577f1 100644
    if (is_thread_fiber_) {
 diff --git a/src/core/main_android.cpp b/src/core/main_android.cpp
 new file mode 100644
-index 0000000..143e399
+index 0000000..7ec01de
 --- /dev/null
 +++ b/src/core/main_android.cpp
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,41 @@
 +/**
 + * @file        rex/core/main_android.cpp
 + * @brief       Android start-up for the core runtime
@@ -276,6 +324,22 @@ index 0000000..143e399
 +}
 +
 +}  // namespace rex
++
++#include <rex/filesystem.h>
++
++namespace rex::filesystem {
++
++// Game files are read from app storage by path; content:// URIs from the
++// Storage Access Framework are not supported yet.
++bool IsAndroidContentUri(const std::string_view source) {
++  return source.starts_with("content://");
++}
++
++int OpenAndroidContentFileDescriptor(const std::string_view /*uri*/, const char* /*mode*/) {
++  return -1;
++}
++
++}  // namespace rex::filesystem
 diff --git a/src/core/memory_posix.cpp b/src/core/memory_posix.cpp
 index b52bf39..f77ba57 100644
 --- a/src/core/memory_posix.cpp
@@ -289,11 +353,43 @@ index b52bf39..f77ba57 100644
  #endif
  
  namespace rex {
+diff --git a/src/core/threading_posix.cpp b/src/core/threading_posix.cpp
+index 9ac8d15..f5d0faa 100644
+--- a/src/core/threading_posix.cpp
++++ b/src/core/threading_posix.cpp
+@@ -62,6 +62,16 @@ static_assert(REX_PLATFORM_LINUX || REX_PLATFORM_MAC, "This file is POSIX-only")
+ #define REX_HAS_SIGEV_THREAD_ID 0
+ #endif
+ 
++#if REX_PLATFORM_ANDROID
++// Bionic has no robust mutexes. Without them, a thread that dies while
++// holding a condition's mutex is not recovered (EOWNERDEAD never happens).
++#ifndef PTHREAD_MUTEX_ROBUST
++#define PTHREAD_MUTEX_ROBUST 1
++#endif
++static inline int pthread_mutexattr_setrobust(pthread_mutexattr_t*, int) { return ENOTSUP; }
++static inline int pthread_mutex_consistent(pthread_mutex_t*) { return 0; }
++#endif
++
+ namespace rex::thread {
+ 
+ #if REX_PLATFORM_ANDROID
 diff --git a/src/ui/CMakeLists.txt b/src/ui/CMakeLists.txt
-index 5bd3dc5..d72fcce 100644
+index 5bd3dc5..c5d7cb8 100644
 --- a/src/ui/CMakeLists.txt
 +++ b/src/ui/CMakeLists.txt
-@@ -146,7 +146,9 @@ if(REXGLUE_USE_VULKAN)
+@@ -72,6 +72,10 @@ elseif(APPLE)
+     set(REXUI_PLATFORM_SOURCES
+         surface_mac.cpp
+     )
++elseif(ANDROID)
++    set(REXUI_PLATFORM_SOURCES
++        surface_android.cpp
++    )
+ else()
+     set(REXUI_PLATFORM_SOURCES
+         surface_gnulinux.cpp
+@@ -146,7 +150,9 @@ if(REXGLUE_USE_VULKAN)
  endif()
  
  # Platform-specific dependencies
@@ -304,6 +400,70 @@ index 5bd3dc5..d72fcce 100644
      find_package(PkgConfig REQUIRED)
      pkg_check_modules(X11_XCB REQUIRED x11-xcb)
      # Required, not optional: vulkan/api.h pulls in <wayland-client.h> on every
+diff --git a/src/ui/surface_android.cpp b/src/ui/surface_android.cpp
+new file mode 100644
+index 0000000..6b549b1
+--- /dev/null
++++ b/src/ui/surface_android.cpp
+@@ -0,0 +1,29 @@
++/**
++ * @file        ui/surface_android.cpp
++ * @brief       Android ANativeWindow presentation surface
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++
++#include <rex/ui/surface_android.h>
++
++namespace rex {
++namespace ui {
++
++bool AndroidNativeWindowSurface::GetSizeImpl(uint32_t& width_out, uint32_t& height_out) const {
++  if (!window_) {
++    return false;
++  }
++  int32_t width = ANativeWindow_getWidth(window_);
++  int32_t height = ANativeWindow_getHeight(window_);
++  if (width <= 0 || height <= 0) {
++    return false;
++  }
++  width_out = uint32_t(width);
++  height_out = uint32_t(height);
++  return true;
++}
++
++}  // namespace ui
++}  // namespace rex
+diff --git a/src/ui/window_sdl.cpp b/src/ui/window_sdl.cpp
+index 2251429..8ad8768 100644
+--- a/src/ui/window_sdl.cpp
++++ b/src/ui/window_sdl.cpp
+@@ -35,6 +35,8 @@
+ #include <SDL3/SDL_metal.h>
+ 
+ #include <rex/ui/surface_mac.h>
++#elif REX_PLATFORM_ANDROID
++#include <rex/ui/surface_android.h>
+ #else
+ #include <X11/Xlib-xcb.h>
+ #include <rex/ui/surface_gnulinux.h>
+@@ -398,6 +400,15 @@ std::unique_ptr<Surface> WindowSDL::CreateSurfaceImpl(Surface::TypeFlags allowed
+       SDL_Metal_DestroyView(metal_view);
+     }
+   }
++#elif REX_PLATFORM_ANDROID
++  if (allowed_types & Surface::kTypeFlag_AndroidNativeWindow) {
++    SDL_PropertiesID props = SDL_GetWindowProperties(sdl_window_);
++    auto* native_window = static_cast<ANativeWindow*>(
++        SDL_GetPointerProperty(props, SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, nullptr));
++    if (native_window) {
++      return std::make_unique<AndroidNativeWindowSurface>(native_window);
++    }
++  }
+ #else
+   SDL_PropertiesID props = SDL_GetWindowProperties(sdl_window_);
+   if (allowed_types & Surface::kTypeFlag_WaylandSurface) {
 diff --git a/src/ui/windowed_app_main_sdl.cpp b/src/ui/windowed_app_main_sdl.cpp
 index 77bb1dc..62f8b9f 100644
 --- a/src/ui/windowed_app_main_sdl.cpp
