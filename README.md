@@ -52,6 +52,7 @@ package or a disc image.
 | --- | --- |
 | ReXGlue SDK patched to build for Android arm64 | Done |
 | SDK runtime and GPU plugin link for Android | Done |
+| Game's own sources compile for Android | Done (game code itself needs your codegen) |
 | Windows-only code in this repo made portable | In progress |
 | Android Studio / Gradle project and APK packaging | Not started |
 | CI build with the official NDK | Not started |

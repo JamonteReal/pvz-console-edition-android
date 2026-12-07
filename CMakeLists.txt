@@ -8,6 +8,14 @@ project(pvz-console-edition VERSION 0.7.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+if(ANDROID)
+    # The NDK's libc++ keeps std::jthread/std::stop_token (and, before
+    # libc++ 19, std::atomic_ref) behind the experimental-library flag.
+    add_compile_options(-fexperimental-library)
+    # Host-only tests and tools do not run on a device.
+    set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+endif()
+
 # Keep the generated guest symbols and internal target name stable.
 set(REXGLUE_HOST_TARGET pvz)
 include(cmake/rexglue.cmake)
@@ -71,10 +79,17 @@ if(WIN32)
     add_executable(pvz WIN32 ${PVZ_SOURCES})
     target_sources(pvz PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/app.rc)
     target_link_libraries(pvz PRIVATE bcrypt advapi32 comdlg32 windowscodecs ole32)
+elseif(ANDROID)
+    # SDL's Java activity loads libmain.so and calls SDL_main in it.
+    add_library(pvz SHARED ${PVZ_SOURCES})
 else()
     add_executable(pvz ${PVZ_SOURCES})
 endif()
-set_target_properties(pvz PROPERTIES OUTPUT_NAME "pvz-console-edition")
+if(ANDROID)
+    set_target_properties(pvz PROPERTIES OUTPUT_NAME "main")
+else()
+    set_target_properties(pvz PROPERTIES OUTPUT_NAME "pvz-console-edition")
+endif()
 # The SDK builds its runtime with SSE4.1, but adds that flag only for GNU-style
 # compilers; clang-cl would otherwise emulate SSSE3/SSE4.1 vector operations
 # in the recompiled code through SSE2. RelWithDebInfo also limits inlining

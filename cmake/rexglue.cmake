@@ -114,6 +114,17 @@ endmacro()
 # codegen, including one a project assembles itself rather than taking the
 # library rexglue_setup_target() builds. The stamp comes first: the DEPFILE
 # names it.
+if(CMAKE_CROSSCOMPILING)
+    # The rexglue tool built here would be for the target (e.g. Android), so it
+    # cannot run on this machine. Run codegen beforehand with a host rexglue
+    # (setup.ps1 on Windows, or a host SDK build) so generated/ exists.
+    if(NOT REXGLUE_ENTRYPOINT_GENERATED_SOURCES)
+        message(FATAL_ERROR
+            "Cross-compiling needs pre-generated code in generated/default. "
+            "Run 'rexglue codegen pvz_manifest.toml' with a host build of the SDK first.")
+    endif()
+    add_custom_target(pvz_codegen)
+else()
 add_custom_command(
     OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/generated/default/codegen.build.stamp"
            ${REXGLUE_ENTRYPOINT_GENERATED_SOURCES}
@@ -125,6 +136,7 @@ add_custom_command(
 )
 add_custom_target(pvz_codegen
     DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/generated/default/codegen.build.stamp")
+endif()
 
 # Include DLL module shared library targets if codegen has generated them
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/generated/default/dll_targets.cmake")

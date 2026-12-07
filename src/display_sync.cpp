@@ -257,8 +257,8 @@ void pvz::NoteFrameReady() {
 #endif
 }
 void pvz::NoteGuestFrame() {
-  const uint32_t frame = guest_frames.fetch_add(1, std::memory_order_relaxed) + 1;
 #ifdef _WIN32
+  const uint32_t frame = guest_frames.fetch_add(1, std::memory_order_relaxed) + 1;
   if (REXCVAR_GET(pvz_present_trace)) ready_qpc[frame % 256].store(frame_ready_qpc, std::memory_order_relaxed);
 #endif
 }

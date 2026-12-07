@@ -374,6 +374,41 @@ index 9ac8d15..f5d0faa 100644
  namespace rex::thread {
  
  #if REX_PLATFORM_ANDROID
+diff --git a/src/system/gpu_plugin_loader.cpp b/src/system/gpu_plugin_loader.cpp
+index 754fa13..86c30f0 100644
+--- a/src/system/gpu_plugin_loader.cpp
++++ b/src/system/gpu_plugin_loader.cpp
+@@ -22,6 +22,10 @@
+ #include <rex/platform.h>
+ #include <rex/platform/dynlib.h>
+ 
++#if REX_PLATFORM_ANDROID
++#include <dlfcn.h>
++#endif
++
+ namespace rex::system {
+ 
+ namespace {
+@@ -55,7 +59,19 @@ std::vector<platform::DynamicLibrary>& LoadedPlugins() {
+ }  // namespace
+ 
+ std::unique_ptr<IGraphicsSystem> LoadGpuPlugin(std::string_view name, std::string_view backend) {
++#if REX_PLATFORM_ANDROID
++  // An Android app has no executable folder of its own (it runs in
++  // app_process). Plugins are packaged next to this runtime library in the
++  // app's native library directory, which needs extracted native libraries.
++  std::filesystem::path plugin_dir;
++  Dl_info self_info{};
++  if (dladdr(reinterpret_cast<const void*>(&LoadGpuPlugin), &self_info) && self_info.dli_fname) {
++    plugin_dir = std::filesystem::path(self_info.dli_fname).parent_path();
++  }
++  auto path = plugin_dir / PluginFileName(name);
++#else
+   auto path = rex::filesystem::GetExecutableFolder() / PluginFileName(name);
++#endif
+   if (!std::filesystem::exists(path)) {
+     REXSYS_ERROR(
+         "GPU plugin '{}' not found at {}. Stage it next to the executable "
 diff --git a/src/ui/CMakeLists.txt b/src/ui/CMakeLists.txt
 index 5bd3dc5..c5d7cb8 100644
 --- a/src/ui/CMakeLists.txt

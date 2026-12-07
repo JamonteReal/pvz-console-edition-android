@@ -28,7 +28,10 @@ Last updated: 2026-12-07.
 | SDK patch: Android Vulkan surface (`ANativeWindow`), no X11 headers | Done |
 | SDK patch: no robust mutexes / librt on Bionic | Done |
 | SDK runtime (`librexruntime.so`) and GPU plugin (`librexgpu-xenos.so`) build for arm64 | Done (local toolchain) |
-| Repo-side Windows-only code made portable | Not started |
+| SDK patch: GPU plugin found next to the runtime library (no executable folder on Android) | Done |
+| Repo CMake: Android builds `libmain.so`, skips codegen and host tests when cross-compiling | Done |
+| Repo sources compile for Android arm64 (26 host-side files; the rest need generated code) | Done |
+| Repo-side Windows-only code made portable | Partly: see below |
 | Gradle/NDK Android Studio project + APK packaging | Not started |
 | CI build with the official NDK | Not started |
 | Boots on a device | Not started (needs your game files) |
@@ -37,18 +40,30 @@ Last updated: 2026-12-07.
 
 - Content URIs (Storage Access Framework) are stubbed out: game files must be
   readable by path from app storage for now.
-- How the runtime finds the GPU plugin (`librexgpu-xenos.so`) when there is no
-  executable directory: still to check.
+- The GPU plugin is looked up next to `librexruntime.so`, so the APK must
+  extract native libraries (`useLegacyPackaging = true` in Gradle).
+- Game and user data folders come from the `game_data_root` and
+  `user_data_root` options; the Android activity will pass them as arguments.
 - The fiber switch is new code and has not run on a device yet.
 
-### Known repo-side work (from the audit)
+### Repo-side work
 
-- `src/game_edition.cpp`: game importer is Windows-only (BCrypt,
-  `GetOpenFileNameW`). Android needs a different import flow.
-- DXGI frame-pacing hook, WIC screenshots: Windows-only, to be stubbed or
-  replaced on Android.
-- `src/crt_compat.cpp`: unguarded SSE4.1 intrinsics.
-- The codegen step must run with a host build of `rexglue`, not the Android one.
+Done:
+- `src/crt_compat.cpp`: the `roundevenf` shim uses SSE4.1 only on x86-64 and
+  `FRINTN` on arm64.
+- `src/deterministic_replay.cpp`: no longer needs `Windows.h`.
+- `src/display_sync.cpp`: DXGI frame pacing is Windows-only; other platforms
+  fall back to the game's timer.
+- `cmake/rexglue.cmake`: when cross-compiling, codegen is not run (the tool
+  would be built for the device). Generate code on your PC first.
+
+Still to do:
+- `src/game_edition.cpp`: the importer compiles but its non-Windows path
+  rejects the full game. Android needs its own import flow (pick the XBLA
+  package or ISO with the system file picker).
+- Screenshots (WIC) are Windows-only.
+- NDK r28 or newer is required: `src/native/replacement.cpp` uses
+  `std::atomic_ref` (libc++ 19+).
 
 ## Building the SDK for Android today
 
