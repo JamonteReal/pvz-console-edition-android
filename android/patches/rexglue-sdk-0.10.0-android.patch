@@ -1,3 +1,25 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 9b3cdf5..8533be1 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -103,8 +103,15 @@ endif()
+ set(CMAKE_CXX_STANDARD 23)
+ set(CMAKE_CXX_STANDARD_REQUIRED ON)
+ set(CMAKE_CXX_EXTENSIONS OFF)
+-set(CMAKE_DEBUG_POSTFIX d)
+-set(CMAKE_RELWITHDEBINFO_POSTFIX rd)
++if(ANDROID)
++    # The app's Java code loads libraries by fixed names, and Gradle builds
++    # release APKs as RelWithDebInfo.
++    set(CMAKE_DEBUG_POSTFIX "")
++    set(CMAKE_RELWITHDEBINFO_POSTFIX "")
++else()
++    set(CMAKE_DEBUG_POSTFIX d)
++    set(CMAKE_RELWITHDEBINFO_POSTFIX rd)
++endif()
+ 
+ # CMAKE_<CONFIG>_POSTFIX seeds libraries only, so without this every config of an
+ # executable installs over the last one.
 diff --git a/include/rex/chrono/chrono.h b/include/rex/chrono/chrono.h
 index d876846..b73d7af 100644
 --- a/include/rex/chrono/chrono.h
@@ -375,7 +397,7 @@ index 9ac8d15..f5d0faa 100644
  
  #if REX_PLATFORM_ANDROID
 diff --git a/src/system/gpu_plugin_loader.cpp b/src/system/gpu_plugin_loader.cpp
-index 754fa13..86c30f0 100644
+index 754fa13..1a791d1 100644
 --- a/src/system/gpu_plugin_loader.cpp
 +++ b/src/system/gpu_plugin_loader.cpp
 @@ -22,6 +22,10 @@
@@ -389,7 +411,18 @@ index 754fa13..86c30f0 100644
  namespace rex::system {
  
  namespace {
-@@ -55,7 +59,19 @@ std::vector<platform::DynamicLibrary>& LoadedPlugins() {
+@@ -31,7 +35,9 @@ namespace {
+ std::string PluginFileName(std::string_view name) {
+   constexpr std::string_view kConfig = REXGLUE_BUILD_CONFIG;
+   std::string_view postfix = "";
+-  if (kConfig == "Debug") {
++  if (REX_PLATFORM_ANDROID) {
++    // No per-config postfix on Android (see the SDK's CMakeLists.txt).
++  } else if (kConfig == "Debug") {
+     postfix = "d";
+   } else if (kConfig == "RelWithDebInfo") {
+     postfix = "rd";
+@@ -55,7 +61,19 @@ std::vector<platform::DynamicLibrary>& LoadedPlugins() {
  }  // namespace
  
  std::unique_ptr<IGraphicsSystem> LoadGpuPlugin(std::string_view name, std::string_view backend) {
