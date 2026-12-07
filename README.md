@@ -54,8 +54,8 @@ package or a disc image.
 | SDK runtime and GPU plugin link for Android | Done |
 | Game's own sources compile for Android | Done (game code itself needs your codegen) |
 | Windows-only code in this repo made portable | In progress |
-| Android Studio / Gradle project and APK packaging | Done, being tested in CI |
-| CI build with the official NDK | Added |
+| Android Studio / Gradle project and APK packaging | Done |
+| CI build with the official NDK (placeholder APK) | Passing |
 | Game import on Android (choosing your game files) | Not started |
 | Boots on a device | Not started |
 | Touch controls | Not started |

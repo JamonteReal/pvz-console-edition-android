@@ -32,10 +32,12 @@ Last updated: 2026-12-07.
 | Repo CMake: Android builds `libmain.so`, skips codegen and host tests when cross-compiling | Done |
 | Repo sources compile for Android arm64 (26 host-side files; the rest need generated code) | Done |
 | Repo-side Windows-only code made portable | Partly: see below |
-| Gradle/NDK Android Studio project (`android/`) with SDL activity | Done, first CI run pending |
-| Placeholder APK without game code (checks SDK, SDL, packaging) | Native part builds locally; APK built in CI |
-| CI build with the official NDK (`.github/workflows/android.yml`) | Added, first run pending |
-| Boots on a device | Not started (needs your game files) |
+| Gradle/NDK Android Studio project (`android/`) with SDL activity | Done |
+| Placeholder APK without game code (checks SDK, SDL, packaging) | Builds in CI; not yet run on a device |
+| CI build with the official NDK r28c (`.github/workflows/android.yml`) | Green; the APK is a downloadable artifact of each run |
+| Full game APK (with your generated code) | Not built yet: needs your PC |
+| Game data files (`pc_defaults.toml`, mouse images) packaged in the APK | Not started |
+| Boots on a device | Not started |
 
 ### Open questions in the SDK
 
