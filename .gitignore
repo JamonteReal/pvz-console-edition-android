@@ -25,3 +25,4 @@ __pycache__/
 *.iso
 /Pvz_logo_stacked_rgb.png
 /screenshots/
+/android/.sdk/
