@@ -54,8 +54,8 @@ package or a disc image.
 | SDK runtime and GPU plugin link for Android | Done |
 | Game's own sources compile for Android | Done (game code itself needs your codegen) |
 | Windows-only code in this repo made portable | In progress |
-| Android Studio / Gradle project and APK packaging | Not started |
-| CI build with the official NDK | Not started |
+| Android Studio / Gradle project and APK packaging | Done, being tested in CI |
+| CI build with the official NDK | Added |
 | Game import on Android (choosing your game files) | Not started |
 | Boots on a device | Not started |
 | Touch controls | Not started |
@@ -64,16 +64,14 @@ The detailed list, with open questions, is in [docs/ANDROID_PORT.md](docs/ANDROI
 
 ## Building
 
-There is nothing to install yet. To try the SDK build for Android:
+1. Generate the game code from your own copy of the game, as for the Windows build
+   (`setup.ps1`).
+2. Run `android/fetch-sdk.sh` to fetch and patch the ReXGlue SDK.
+3. Open `android/` in Android Studio, or run `./gradlew assembleRelease` there.
+   You need NDK 28.2.13676358 and CMake 3.31.6.
 
-```sh
-android/fetch-sdk.sh
-cmake -S android/.sdk/rexglue-sdk -B build-android -G Ninja \
-  -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake \
-  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=28 \
-  -DCMAKE_BUILD_TYPE=Release -DREXGLUE_ENABLE_TRACY=OFF
-ninja -C build-android rexruntime rexgpu-xenos
-```
+Without generated code you get a placeholder APK that only shows a message. Full
+instructions are in [docs/ANDROID_PORT.md](docs/ANDROID_PORT.md#building-the-apk).
 
 The Windows build still works as before (Windows x64, Visual Studio 2022+ with C++,
 Clang/LLVM, CMake, Ninja, Python 3.10+):

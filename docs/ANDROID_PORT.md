@@ -32,8 +32,9 @@ Last updated: 2026-12-07.
 | Repo CMake: Android builds `libmain.so`, skips codegen and host tests when cross-compiling | Done |
 | Repo sources compile for Android arm64 (26 host-side files; the rest need generated code) | Done |
 | Repo-side Windows-only code made portable | Partly: see below |
-| Gradle/NDK Android Studio project + APK packaging | Not started |
-| CI build with the official NDK | Not started |
+| Gradle/NDK Android Studio project (`android/`) with SDL activity | Done, first CI run pending |
+| Placeholder APK without game code (checks SDK, SDL, packaging) | Native part builds locally; APK built in CI |
+| CI build with the official NDK (`.github/workflows/android.yml`) | Added, first run pending |
 | Boots on a device | Not started (needs your game files) |
 
 ### Open questions in the SDK
@@ -65,15 +66,32 @@ Still to do:
 - NDK r28 or newer is required: `src/native/replacement.cpp` uses
   `std::atomic_ref` (libc++ 19+).
 
-## Building the SDK for Android today
+## Building the APK
 
-```sh
-android/fetch-sdk.sh
-cmake -S android/.sdk/rexglue-sdk -B build-android -G Ninja \
-  -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake \
-  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=28 \
-  -DCMAKE_BUILD_TYPE=Release -DREXGLUE_ENABLE_TRACY=OFF
-ninja -C build-android rexruntime rexgpu-xenos
-```
+You need Android Studio (or the Android SDK command-line tools) with
+NDK 28.2.13676358 and CMake 3.31.6, plus Git and Python 3.
 
-This builds `librexruntime.so` and `librexgpu-xenos.so`.
+1. Generate the game code on your PC, as for the Windows build
+   (`setup.ps1` runs `rexglue codegen pvz_manifest.toml` and fills
+   `generated/default`). This needs your own `default.xex`.
+2. Fetch and patch the SDK source: `android/fetch-sdk.sh`
+   (on Windows, run it from Git Bash).
+3. Build: open the `android/` folder in Android Studio, or run
+   `./gradlew assembleRelease` in `android/`.
+
+Without `generated/default`, the build makes a placeholder APK that only
+shows a message: this is what CI builds.
+
+## Playing (once the game boots)
+
+Copy the game files into `Android/data/com.jamontereal.pvzconsole/files/game`
+on the device. An in-app importer is still to come.
+
+## Layout
+
+- `android/app`: Gradle app module. Native code is the repo's root
+  `CMakeLists.txt` (builds `libmain.so`), Java is SDL's activity from the SDK
+  plus `PvzActivity`, which passes the data folders to the game.
+- `android/patches`: changes to the ReXGlue SDK.
+- `android/stub`: placeholder entry point for builds without game code.
+- `android/toolchain`: a stand-in toolchain for compile checks without the NDK.
