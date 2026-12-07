@@ -10,12 +10,11 @@ if [ ! -d "$dest/.git" ]; then
   git clone --depth 1 --branch "v$version" https://github.com/rexglue/rexglue-sdk.git "$dest"
   git -C "$dest" submodule update --init --depth 1 --jobs 8
 fi
+# Start from a clean tree so an updated patch always applies.
+git -C "$dest" reset --hard -q
+git -C "$dest" clean -fdq
 for p in "$here"/patches/rexglue-sdk-"$version"-*.patch; do
-  if git -C "$dest" apply --reverse --check "$p" 2>/dev/null; then
-    echo "already applied: $(basename "$p")"
-  else
-    git -C "$dest" apply "$p"
-    echo "applied: $(basename "$p")"
-  fi
+  git -C "$dest" apply "$p"
+  echo "applied: $(basename "$p")"
 done
 echo "SDK ready at $dest"
