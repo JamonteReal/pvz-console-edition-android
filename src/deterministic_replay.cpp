@@ -8,7 +8,12 @@
 #include <fstream>
 #include <filesystem>
 #include <mutex>
+#include <thread>
+#ifdef _WIN32
 #include <Windows.h>
+#else
+#include <unistd.h>
+#endif
 
 // An empty string is disabled; decimal zero is a valid MT seed.
 REXCVAR_DEFINE_STRING(pvz_deterministic_seed, "", "Diagnostics", "Override the local Sexy RNG seed wrapper with a decimal u32");
@@ -114,7 +119,12 @@ REX_HOOK_RAW(sub_824AC4C0) {
     if (target.has_parent_path()) std::filesystem::create_directories(target.parent_path());
     output.open(target, std::ios::binary);
   }
-  output << "{\"step\":" << step << ",\"thread\":" << GetCurrentThreadId()
+  output << "{\"step\":" << step << ",\"thread\":" <<
+#ifdef _WIN32
+      GetCurrentThreadId()
+#else
+      static_cast<uint64_t>(gettid())
+#endif
          << ",\"lr\":" << caller << ",\"outer\":" << outer << ",\"before\":" << before
          << ",\"after\":" << pvz::guest::Read(base, rng + 0x9C0)
          << ",\"result\":" << ctx.r3.u32 << "}\n";
