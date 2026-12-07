@@ -118,7 +118,7 @@ if(CMAKE_CROSSCOMPILING)
     # The rexglue tool built here would be for the target (e.g. Android), so it
     # cannot run on this machine. Run codegen beforehand with a host rexglue
     # (setup.ps1 on Windows, or a host SDK build) so generated/ exists.
-    if(NOT REXGLUE_ENTRYPOINT_GENERATED_SOURCES)
+    if(NOT REXGLUE_ENTRYPOINT_GENERATED_SOURCES AND NOT PVZ_ANDROID_STUB)
         message(FATAL_ERROR
             "Cross-compiling needs pre-generated code in generated/default. "
             "Run 'rexglue codegen pvz_manifest.toml' with a host build of the SDK first.")

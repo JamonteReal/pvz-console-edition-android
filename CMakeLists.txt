@@ -18,7 +18,19 @@ endif()
 
 # Keep the generated guest symbols and internal target name stable.
 set(REXGLUE_HOST_TARGET pvz)
+option(PVZ_ANDROID_STUB "Android: build a placeholder libmain.so without game code" OFF)
 include(cmake/rexglue.cmake)
+
+if(ANDROID AND PVZ_ANDROID_STUB)
+    # No generated code: package the SDK, SDL and the GPU plugin around a
+    # placeholder entry point, to check the toolchain and APK packaging.
+    add_library(pvz SHARED android/stub/stub_main.cpp)
+    set_target_properties(pvz PROPERTIES OUTPUT_NAME "main")
+    target_link_libraries(pvz PRIVATE rex::runtime)
+    rexglue_apply_target_settings(pvz)
+    add_dependencies(pvz rexgpu-xenos)
+    return()
+endif()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     config/game.lock.json metadata/icons/app.ico metadata/icons/game.png)
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/config/game.lock.json" PVZ_GAME_LOCK)
